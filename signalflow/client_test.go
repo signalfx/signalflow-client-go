@@ -282,9 +282,7 @@ func TestTerminalMessageAndChannelCloseDoNotRace(t *testing.T) {
 		require.NoError(t, <-handled)
 		<-closed
 
-		c.Lock()
 		require.Empty(t, c.channelsByName)
-		c.Unlock()
 	}
 }
 
