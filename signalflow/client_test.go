@@ -7,7 +7,10 @@ import (
 	"context"
 	"fmt"
 	"math/rand"
+	"net/http"
+	"net/http/httptest"
 	"runtime"
+	"strings"
 	"sync"
 	"testing"
 	"time"
@@ -111,6 +114,13 @@ func TestTerminalChannelMessagesUnregisterChannel(t *testing.T) {
 
 			require.NoError(t, c.handleMessage([]byte(test.message), websocket.TextMessage))
 
+			select {
+			case _, ok := <-channel:
+				require.False(t, ok, "expected the computation's message channel to be closed")
+			default:
+				t.Fatal("computation's message channel is still open")
+			}
+
 			drainChannel(comp.Data())
 			if test.wantError {
 				require.Error(t, comp.Err())
@@ -148,6 +158,82 @@ func TestNonTerminalChannelMessageRemainsRegistered(t *testing.T) {
 	c.Unlock()
 
 	c.unregisterChannel("ch-1", channel)
+}
+
+func TestChannelErrorDoesNotBlockNextComputation(t *testing.T) {
+	t.Parallel()
+
+	deadline := time.Now().Add(5 * time.Second)
+	ctx, cancel := context.WithDeadline(context.Background(), deadline)
+	defer cancel()
+
+	connections := make(chan *websocket.Conn)
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		conn, err := upgrader.Upgrade(w, r, nil)
+		if err != nil {
+			return
+		}
+		select {
+		case connections <- conn:
+		case <-ctx.Done():
+			_ = conn.Close()
+		}
+	}))
+	t.Cleanup(server.Close)
+
+	c, err := NewClient(StreamURL("ws" + strings.TrimPrefix(server.URL, "http")))
+	require.NoError(t, err)
+	t.Cleanup(c.Close)
+
+	var conn *websocket.Conn
+	select {
+	case conn = <-connections:
+	case <-ctx.Done():
+		t.Fatal("test backend did not receive a WebSocket connection")
+	}
+	t.Cleanup(func() { _ = conn.Close() })
+	require.NoError(t, conn.SetReadDeadline(deadline))
+	require.NoError(t, conn.SetWriteDeadline(deadline))
+
+	readRequest := func(wantType, wantChannel string) {
+		t.Helper()
+		var request struct {
+			Type    string `json:"type"`
+			Channel string `json:"channel"`
+		}
+		require.NoError(t, conn.ReadJSON(&request))
+		require.Equal(t, wantType, request.Type)
+		require.Equal(t, wantChannel, request.Channel)
+	}
+	readRequest("authenticate", "")
+	require.NoError(t, conn.WriteMessage(websocket.TextMessage, []byte(`{"type":"authenticated"}`)))
+
+	first, err := c.Execute(ctx, &ExecuteRequest{Program: "bad program"})
+	require.NoError(t, err)
+	readRequest("execute", "ch-1")
+	second, err := c.Execute(ctx, &ExecuteRequest{Program: "data('cpu.utilization').publish()"})
+	require.NoError(t, err)
+	readRequest("execute", "ch-2")
+
+	require.NoError(t, conn.WriteMessage(websocket.TextMessage, []byte(`{"type":"error","channel":"ch-1","error":400,"message":"bad program"}`)))
+	select {
+	case _, ok := <-first.Data():
+		require.False(t, ok, "expected the failed computation's data channel to be closed")
+	case <-ctx.Done():
+		t.Fatal("first computation did not finish after the channel error")
+	}
+	var computationErr *ComputationError
+	require.ErrorAs(t, first.Err(), &computationErr)
+	require.Equal(t, &ComputationError{Code: 400, Message: "bad program"}, computationErr)
+
+	// Unblock the old client's reader during teardown if the late message stalls it.
+	t.Cleanup(func() { go drainChannel(first.channel) })
+	require.NoError(t, conn.WriteMessage(websocket.TextMessage, []byte(`{"type":"control-message","channel":"ch-1","event":"END_OF_CHANNEL"}`)))
+	require.NoError(t, conn.WriteMessage(websocket.TextMessage, []byte(`{"type":"control-message","channel":"ch-2","event":"JOB_START","handle":"second-handle"}`)))
+
+	handle, err := second.Handle(ctx)
+	require.NoError(t, err, "the first computation's late message must not block the second")
+	require.Equal(t, "second-handle", handle)
 }
 
 func TestCompletedComputationsDoNotAccumulateRegisteredChannels(t *testing.T) {
