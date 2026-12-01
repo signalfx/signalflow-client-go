@@ -1,7 +1,7 @@
 github.com/gorilla/websocket v1.5.3 h1:saDtZ6Pbx/0u+bgYQ3q96pZgCzfhKXGPqt7kZ72aNNg=
 github.com/gorilla/websocket v1.5.3/go.mod h1:YR8l580nyteQvAITg2hZ9XVh4b55+EU/adAjf1fMHhE=
-github.com/signalfx/signalfx-go v1.40.1 h1:KxUyPdKBASw2kC4xSRxIq4tVKvPxC44OH0Am40zffoI=
-github.com/signalfx/signalfx-go v1.40.1/go.mod h1:aVrA69k02raBhDtIL1l+KBu+H5eEmS5b0IFbqgKh7eg=
+github.com/signalfx/signalfx-go v1.66.0 h1:4/HMH2Kbn01EbtZyLPF4fUomAzh43OiverFePyNXmyg=
+github.com/signalfx/signalfx-go v1.66.0/go.mod h1:v6XyMBhq77/0F1X5Rk4bFTReEzzB/m60ce9zLWofeg4=
 github.com/stretchr/testify v1.12.1 h1:EuwCh5fleGS7H32xRwO3wRGT7DxrDhLAT6FF8MpWDWE=
 github.com/stretchr/testify v1.12.1/go.mod h1:MDEgiDPPsNp5cuIrHPPCyornHKgEVbtFUmoNlxoYthg=
 go.yaml.in/yaml/v3 v3.0.5 h1:N6y/pJk8buWs9NY5ERU2HSMfm+IuD/OtfdAnq6kESPw=
