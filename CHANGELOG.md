@@ -8,6 +8,12 @@ This project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
 
 ## [Unreleased](https://github.com/signalfx/signalflow-client-go/compare/v2.3.0...main)
 
+### Fixed
+
+- Remove completed SignalFlow computation channels from the client registry
+  so they don’t accumulate across repeated queries.
+  ([#55](https://github.com/signalfx/signalflow-client-go/pull/55))
+
 ## [v2.3.0](https://github.com/signalfx/signalflow-client-go/releases/tag/v2.3.0) - 2024-04-25
 
 This is the first release after the `github.com/signalfx/signalfx-go/signalflow/v2`
